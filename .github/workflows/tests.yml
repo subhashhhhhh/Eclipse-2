@@ -1,0 +1,44 @@
+name: Unit tests
+
+# Tests only, no APK. Lives on the ci/tests branch of this fork.
+on:
+  push:
+    branches: [ci/tests]
+  workflow_dispatch:
+
+jobs:
+  unit_tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'zulu'
+          java-version: '17'
+          cache: 'gradle'
+
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools'
+
+      - name: Cache Robolectric SDK jars
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric/android-all-instrumented
+          key: robolectric-android-all-${{ hashFiles('.github/scripts/prefetch-robolectric.sh') }}
+
+      - name: Prefetch Robolectric SDK jars
+        run: bash .github/scripts/prefetch-robolectric.sh
+
+      - name: Run unit tests
+        run: chmod +x ./gradlew && ./gradlew testDebugUnitTest --continue
+
+      - name: Upload test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unit-test-report
+          path: |
+            app/build/reports/tests/testDebugUnitTest
+            app/build/test-results/testDebugUnitTest
